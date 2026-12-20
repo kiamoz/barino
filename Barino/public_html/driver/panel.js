@@ -23,11 +23,11 @@ async function refresh(){
   for(const d of drivers){
    const el=document.createElement('div');el.className='row';
    const col=document.createElement('div'), label=document.createElement('b'),info=document.createElement('small');
-   label.textContent=d.name_and_fam;info.textContent=d.username+' • '+(d.active?'فعال • '+new Date(d.seen*1000).toLocaleTimeString('fa-IR'):'بدون موقعیت زنده');
+   label.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک');info.textContent=d.username+' • '+(d.active?'فعال • '+new Date(d.seen*1000).toLocaleTimeString('fa-IR'):'بدون موقعیت زنده');
    col.append(label,document.createElement('br'),info);el.append(col);
    if(d.active){
     const p=[+d.latitude,+d.longitude];points.push(p);
-    const tip=document.createElement('div');tip.textContent=d.name_and_fam+' • دقت '+Math.round(d.accuracy)+' متر';
+    const tip=document.createElement('div');tip.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک')+' • دقت '+Math.round(d.accuracy)+' متر';
     const m=L.marker(p).addTo(markers).bindPopup(tip);
     el.append(button('نمایش',()=>{map.setView(p,16);m.openPopup()}));
    }

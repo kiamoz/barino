@@ -23,11 +23,13 @@ final class UsersController extends Controller {
     }
     private function bootstrap(){
         $base=Yii::$app->basePath;
-        if(!is_file($base.'/initial.hash'))return;
+        if(!is_file($base.'/initial.hash') && !is_file($base.'/vehicle.migrate'))return;
         if($this->db->driverName==='mysql'){
             foreach(explode(';',file_get_contents($base.'/schema.sql')) as $sql)
                 if(trim($sql)!=='') $this->db->createCommand($sql)->execute();
         }
+        if(is_file($base.'/vehicle.migrate'))unlink($base.'/vehicle.migrate');
+        if(!is_file($base.'/initial.hash'))return;
         $this->db->createCommand()->upsert('user',[
             'username'=>'manager','name_and_fam'=>'مدیر','is_backend'=>1,'register_type'=>'admin',
             'password_hash'=>trim(file_get_contents($base.'/initial.hash')),
@@ -52,7 +54,7 @@ final class UsersController extends Controller {
             $this->fail('دسترسی ندارید',403);
         return true;
     }
-    private function profile($u){return ['user_id'=>(int)$u->id,'fullname'=>$u->name_and_fam,'username'=>$u->username,'admin'=>(bool)$u->is_backend];}
+    private function profile($u){return ['user_id'=>(int)$u->id,'plate'=>(new yii\db\Query)->select('num')->from('vehicle')->where(['user_id'=>$u->id])->scalar()?:null,'fullname'=>$u->name_and_fam,'username'=>$u->username,'admin'=>(bool)$u->is_backend];}
     public function actionMe(){return $this->ok($this->profile($this->user));}
     public function actionSignIn(){
         $name=strtolower(trim($this->text('username')));
@@ -77,15 +79,23 @@ final class UsersController extends Controller {
         $pw=$this->text('password');
         if(!preg_match('/^[a-z0-9._-]{3,48}$/D',$name)||mb_strlen($full)<2||mb_strlen($full)>100||mb_strlen($pw)<10||strlen($pw)>72)
             $this->fail('نام، نام کاربری انگلیسی و رمز حداقل ۱۰ کاراکتری لازم است');
+        $num=preg_replace('/[\s\x{200c}\x{200e}\x{200f}]+/u',' ',trim($this->text('plate')));
+        if(!preg_match('/^(?=.*\p{Nd})[\p{L}\p{Nd} -]{3,32}$/uD',$num)||mb_strlen(str_replace([' ','-'],'',$num))<3)
+            $this->fail('پلاک خودرو الزامی است و باید شامل عدد باشد');
         $u=new User;
         $u->username=$name; $u->name_and_fam=$full; $u->setPassword($pw);
         $u->created_at=$u->updated_at=time();
-        try{$u->insert(false);}catch(yii\db\IntegrityException $e){$this->fail('نام کاربری تکراری است',409);}
+        try{
+            $this->db->transaction(function() use ($u,$num){
+                $u->insert(false);
+                $this->db->createCommand()->insert('vehicle',['user_id'=>$u->id,'num'=>$num])->execute();
+            });
+        }catch(yii\db\IntegrityException $e){$this->fail('نام کاربری تکراری است',409);}
         return $this->ok(['id'=>$u->id]);
     }
     public function actionDrivers(){
-        $rows=User::find()->select(['id','username','name_and_fam','seen','latitude','longitude','accuracy'])
-            ->where(['is_backend'=>0,'status'=>10])->orderBy(['seen'=>SORT_DESC,'id'=>SORT_DESC])->asArray()->all();
+        $rows=User::find()->leftJoin('vehicle v','v.user_id=user.id')->select(['user.id','plate'=>'v.num','username','name_and_fam','seen','latitude','longitude','accuracy'])
+            ->where(['is_backend'=>0,'status'=>10])->orderBy(['seen'=>SORT_DESC,'user.id'=>SORT_DESC])->asArray()->all();
         foreach($rows as &$row){
             $row['active']=$row['seen'] && $row['seen']>time()-90;
             if(!$row['active'])$row=array_replace($row,self::CLEAR_POINT);
