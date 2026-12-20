@@ -1,0 +1,15 @@
+/Manager.txt
+/Barino/driver-api/vendor/
+/Barino/driver-api/runtime/
+/Barino/driver-api/initial.hash
+**/driver-db.txt
+**/.env*
+**/node_modules/
+**/.expo/
+**/.vscode/
+*.log
+*.db
+*.jks
+*.keystore
+*.apk
+*.zip

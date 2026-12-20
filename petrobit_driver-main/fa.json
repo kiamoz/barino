@@ -1,0 +1,16 @@
+{
+    "List of orders": "لیست سفارشات",
+    "Update the list": "به روز رسانی لیست",
+    "Order ID:": "شناسه سفارش:",
+    "Select status": "وضعیت را انتخاب کنید",
+    "Change order status:": "تغییر وضعیت سفارش:",
+    "Save status": "ذخیره وضعیت",
+    "The list of orders has been updated": "لیست سفارشات به روز رسانی شد",
+    "Name:": "نام:",
+    "Phone number:": "شماره تماس:",
+    "Routing": "مسیر یابی",
+    "Switching": "تغییر وضعیت",
+    "End of live broadcast": "پایان ارسال موقیت زنده",
+    "Start live streaming": "شروع ارسال موقیت زنده",
+    "An error occurred. Please try again.": "خطایی رخ داده است مجدد تلاش کنید"
+}
