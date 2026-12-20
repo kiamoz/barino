@@ -1,64 +1,73 @@
-import React,{useEffect,useRef,useState} from "react";
-import {View,Text,AppState,Pressable,StyleSheet,Alert} from "react-native";
+import React,{useEffect,useState} from "react";
+import {ScrollView,Text,AppState,Pressable,StyleSheet,Alert,Linking,Platform,PermissionsAndroid} from "react-native";
 import * as Location from "expo-location";
 import {driverApi,Session} from "utils/driver";
+import {begin,endSharing,restore,lastSent} from "utils/tracking";
 
+const consent=()=>new Promise<boolean>(resolve=>Alert.alert(
+ "اجازهٔ ارسال موقعیت در پس‌زمینه",
+ "بارینو حتی با بسته بودن صفحه یا قفل بودن گوشی، موقعیت دقیق شما را برای مدیر ناوگان ارسال می‌کند تا روی نقشه ببیند. فقط آخرین نقطه نگهداری می‌شود. در تنظیمات اندروید گزینهٔ «همیشه مجاز» را انتخاب کنید. هر زمان می‌توانید در برنامه ارسال را متوقف کنید.",
+ [{text:"انصراف",style:"cancel",onPress:()=>resolve(false)},{text:"موافقم و ادامه می‌دهم",onPress:()=>resolve(true)}],
+ {cancelable:false}
+));
 export default function Map({session,onLogout}:{session:Session;onLogout:()=>void}){
- const [active,setActive]=useState(false),[note,setNote]=useState("ارسال موقعیت خاموش است");
- const generation=useRef(0), stream=useRef(""), timer=useRef<ReturnType<typeof setTimeout>>();
- const api=(path:string,data={})=>driverApi(path,data,session.token);
- function stop(){
-   const key=stream.current;
-   stream.current="";generation.current++;
-   clearTimeout(timer.current);setActive(false);setNote("ارسال موقعیت خاموش است");
-   if(key)api("stop",{stream:key}).catch(()=>{if(!stream.current)setNote("ارسال متوقف شد. نشانگر حداکثر تا ۹۰ ثانیه دیگر پنهان می‌شود.")});
- }
+ const [active,setActive]=useState(false),[busy,setBusy]=useState(true);
+ const [note,setNote]=useState(""),[settings,setSettings]=useState(false);
  useEffect(()=>{
-   const sub=AppState.addEventListener("change",state=>{if(state!=="active" && stream.current)stop()});
-   return ()=>{sub.remove();clearTimeout(timer.current);generation.current++};
- },[]);
+   let mounted=true;
+   async function sync(){
+    try{
+     const current=await restore();
+     if(!mounted)return;
+     setActive(!!current);
+     if(current)setNote(lastSent?"آخرین ارسال موفق "+new Date(lastSent).toLocaleTimeString():"سرویس فعال است. در انتظار تأیید ارسال موقعیت…");
+    }catch{if(mounted)setNote("امکان بررسی وضعیت موقعیت وجود ندارد.")}
+    finally{if(mounted)setBusy(false)}
+   }
+   sync();
+   const timer=setInterval(()=>{if(AppState.currentState==="active"&&active)sync()},10000);
+   return ()=>{mounted=false;clearInterval(timer)};
+ },[active]);
  async function start(){
-   if(active)return;
-   const id=++generation.current;
-   setActive(true);setNote("در حال دریافت مجوز موقعیت…");
+   setBusy(true);setSettings(false);setNote("");
    try{
-     const permission=await Location.requestForegroundPermissionsAsync();
-     if(id!==generation.current)return;
-     if(!permission.granted)throw Error("برای ارسال، دسترسی به موقعیت لازم است.");
-     if(AppState.currentState!=="active")throw Error("برنامه را باز نگه دارید.");
-     const {stream:key}=await api("start");
-     if(id!==generation.current||AppState.currentState!=="active"){
-       api("stop",{stream:key}).catch(()=>{});if(id===generation.current)stop();return;
-     }
-     stream.current=key;setNote("در انتظار موقعیت GPS…");
-     async function publish(){
-       if(id!==generation.current)return;
-       try{
-         const {coords}=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High});
-         if(id!==generation.current || AppState.currentState!=="active")return;
-         await api("location",{stream:key,latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy??0});
-         if(id===generation.current)setNote("آخرین ارسال موفق "+new Date().toLocaleTimeString());
-       }catch(e:any){
-         if(id!==generation.current)return;
-         if(e.status===401){stop();onLogout();return}
-         if(e.status===409){stop();return}
-         setNote("ارسال ناموفق بود. بررسی دوباره تا ۱۵ ثانیه دیگر");
-       }
-       if(id===generation.current)timer.current=setTimeout(publish,15000);
-     }
-     publish();
-   }catch(e:any){if(id===generation.current){stop();setNote(e.message);if(e.status===401)onLogout()}}
+    if(!await consent())return;
+    if(!(await Location.requestForegroundPermissionsAsync()).granted){
+      setSettings(true);throw Error("دسترسی به موقعیت داده نشد. ارسال شروع نشد.");
+    }
+    if(Platform.OS==="android"&&Number(Platform.Version)>=33){
+      const p=PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+      if(await PermissionsAndroid.request(p)!==PermissionsAndroid.RESULTS.GRANTED){
+        setSettings(true);throw Error("برای نمایش وضعیت اشتراک، اعلان را مجاز کنید.");
+      }
+    }
+    if(!(await Location.requestBackgroundPermissionsAsync()).granted){
+      setSettings(true);throw Error("مجوز پس‌زمینه داده نشد. موقعیت ارسال نمی‌شود.");
+    }
+    if(AppState.currentState!=="active")throw Error("پس از بازگشت از تنظیمات دوباره شروع را بزنید.");
+    await begin(session);setActive(true);setNote("در انتظار موقعیت…");
+   }catch(e:any){setNote(e.message);if(e.status===401)onLogout()}
+   finally{setBusy(false)}
  }
- return <View style={s.wrap}>
+ async function stop(logout=false){
+   setBusy(true);
+   try{
+     const confirmed=await endSharing();setActive(false);
+     setNote(confirmed?"اشتراک موقعیت متوقف شد.":"ارسال قطع شد. نشانگر تا ۹۰ ثانیه دیگر پنهان می‌شود.");
+     if(logout){await driverApi("logout",{},session.token).catch(()=>{});onLogout()}
+   }catch{setSettings(true);setNote("توقف سرویس تأیید نشد. مجوز موقعیت را در تنظیمات ببندید.")}
+   finally{setBusy(false)}
+ }
+ return <ScrollView contentContainerStyle={s.wrap}>
    <Text style={s.title}>{session.fullname}</Text>
-   <Text style={s.text}>با شروع اشتراک، موقعیت فعلی شما تا وقتی این صفحه باز است برای مدیر بارینو روی نقشه نمایش داده می‌شود. با توقف یا خروج از صفحه، ارسال قطع می‌شود.</Text>
-   <Text style={[s.text,{color:active?"#087567":"#506577",marginVertical:28}]}>{note}</Text>
-   <Pressable style={[s.btn,active&&{backgroundColor:"#ae3333"}]} onPress={active?stop:start}>
-     <Text style={[s.text,{color:"white"}]}>{active?"توقف اشتراک موقعیت":"شروع اشتراک موقعیت"}</Text>
+   {!!session.plate && <Text style={s.text}>پلاک خودرو  {session.plate}</Text>}
+   <Text style={s.text}>با شروع اشتراک، موقعیت شما در زمان استفاده و در پس‌زمینه روی نقشهٔ مدیر بارینو نمایش داده می‌شود. برای قطع ارسال، دکمهٔ توقف را بزنید.</Text>
+   <Text style={[s.text,{color:active?"#087567":"#506577",marginVertical:22}]}>{note||"اشتراک موقعیت خاموش است"}</Text>
+   {settings&&<Pressable onPress={()=>Linking.openSettings()}><Text style={s.text}>باز کردن تنظیمات برنامه</Text></Pressable>}
+   <Pressable disabled={busy} style={[s.btn,active&&{backgroundColor:"#ae3333"}]} onPress={()=>active?stop():start()}>
+     <Text style={[s.text,{color:"white"}]}>{busy?"در حال بررسی…":active?"توقف اشتراک موقعیت":"شروع اشتراک موقعیت"}</Text>
    </Pressable>
-   <Pressable style={{padding:18}} onPress={()=>{stop();api("logout").catch(()=>Alert.alert("خروج محلی انجام شد","ارتباط با سرور برقرار نشد."));onLogout()}}>
-     <Text style={s.text}>خروج از حساب</Text>
-   </Pressable>
- </View>
+   <Pressable disabled={busy} style={{padding:18}} onPress={()=>stop(true)}><Text style={s.text}>خروج از حساب</Text></Pressable>
+ </ScrollView>
 }
-const s=StyleSheet.create({wrap:{flex:1,padding:26,justifyContent:"center",backgroundColor:"#f6faf9"},title:{fontFamily:"Peyda-Bold",textAlign:"center",fontSize:25,color:"#10273b",marginBottom:18},text:{fontFamily:"Peyda-Medium",fontSize:17,lineHeight:29,textAlign:"center",color:"#243e54"},btn:{backgroundColor:"#087567",borderRadius:12,padding:14}})
+const s=StyleSheet.create({wrap:{flexGrow:1,padding:26,justifyContent:"center",backgroundColor:"#f6faf9"},title:{fontFamily:"Peyda-Bold",textAlign:"center",fontSize:25,color:"#10273b",marginBottom:18},text:{fontFamily:"Peyda-Medium",fontSize:17,lineHeight:29,textAlign:"center",color:"#243e54"},btn:{backgroundColor:"#087567",borderRadius:12,padding:14}})

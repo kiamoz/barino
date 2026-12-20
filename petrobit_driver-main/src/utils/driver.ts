@@ -1,5 +1,5 @@
 export const endpoint = "https://barino.avis.host/driver/api.php?route=v1/users/";
-export type Session = { token: string; fullname: string; username: string };
+export type Session = { token: string; fullname: string; username: string; plate?: string };
 export async function driverApi(action: string, body: object = {}, token = "") {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
@@ -20,3 +20,4 @@ export async function driverApi(action: string, body: object = {}, token = "") {
     throw new Error("ارتباط با سرور برقرار نشد. اینترنت را بررسی کنید.");
   } finally { clearTimeout(timeout); }
 }
+
