@@ -24,7 +24,7 @@ try {
         'controllerMap'=>['users'=>['class'=>UsersController::class]]
     ]);
     $path = $_GET['route'] ?? '';
-    if (!is_string($path) || !preg_match('~^v1/users/(sign-in|signup|drivers|start|location|stop|logout|disable|me)$~D',$path)) {
+    if (!is_string($path) || !preg_match('~^v1/users/(sign-in|signup|register|approve|drivers|start|location|stop|logout|disable|me)$~D',$path)) {
         http_response_code(404); echo '{"success":false}'; exit;
     }
     $result=$app->runAction(substr($path,3));

@@ -44,12 +44,12 @@ final class UsersController extends Controller {
         if(strlen($raw)>8192 || !is_array($this->body=json_decode($raw,true)))$this->fail('داده نامعتبر');
         $this->db=Yii::$app->db;
         $this->bootstrap();
-        if($action->id==='sign-in')return true;
+        if(in_array($action->id,['sign-in','register'],true))return true;
         $token=$_SERVER['HTTP_X_DRIVER_TOKEN']??'';
         if(!preg_match('/^[a-f0-9]{64}$/D',$token))$this->fail('ابتدا وارد شوید',401);
         $this->user=User::findOne(['session_hash'=>hash('sha256',$token),'status'=>10]);
         if(!$this->user || $this->user->expires<=time())$this->fail('دوباره وارد شوید',401);
-        $admin=in_array($action->id,['signup','drivers','disable'],true);
+        $admin=in_array($action->id,['signup','drivers','disable','approve'],true);
         if(!in_array($action->id,['logout','me'],true) && $admin!==(bool)$this->user->is_backend)
             $this->fail('دسترسی ندارید',403);
         return true;
@@ -60,20 +60,30 @@ final class UsersController extends Controller {
         $name=strtolower(trim($this->text('username')));
         $pw=$this->text('password');
         $now=time();
-        $bucket=hash('sha256',$_SERVER['REMOTE_ADDR'].'|'.floor($now/300));
-        $this->db->createCommand()->delete('login_limit',['<','until_time',$now])->execute();
-        $this->db->createCommand()->upsert('login_limit',['bucket'=>$bucket,'until_time'=>$now+300,'attempts'=>1],
-            ['attempts'=>new yii\db\Expression('attempts+1')])->execute();
-        $count=(new yii\db\Query)->select('attempts')->from('login_limit')->where(['bucket'=>$bucket])->scalar();
-        if($count>25)$this->fail('چند دقیقه دیگر تلاش کنید',429);
-        $u=User::findOne(['username'=>$name,'status'=>10]);
+        $this->rateLimit('login',25);
+        $u=User::findOne(['username'=>$name,'status'=>[9,10]]);
         if(!$u || strlen($pw)>72 || !$u->validatePassword($pw) || (bool)$u->is_backend!==($this->text('client')==='admin'))
             $this->fail('نام کاربری یا رمز اشتباه است',401);
+        if((int)$u->status===9)$this->fail('ثبت‌نام شما در انتظار تأیید مدیر است.',403);
         $token=bin2hex(random_bytes(32));
         $u->updateAttributes(['session_hash'=>hash('sha256',$token),'expires'=>$now+($u->is_backend?28800:604800),'stream'=>null]+self::CLEAR_POINT);
         return $this->ok(['token'=>$token]+$this->profile($u));
     }
-    public function actionSignup(){
+    private function rateLimit($scope,$limit){
+        $now=time();
+        $bucket=hash('sha256',$scope.'|'.$_SERVER['REMOTE_ADDR'].'|'.floor($now/300));
+        $this->db->createCommand()->delete('login_limit',['<','until_time',$now])->execute();
+        $this->db->createCommand()->upsert('login_limit',['bucket'=>$bucket,'until_time'=>$now+300,'attempts'=>1],
+            ['attempts'=>new yii\db\Expression('attempts+1')])->execute();
+        $count=(new yii\db\Query)->select('attempts')->from('login_limit')->where(['bucket'=>$bucket])->scalar();
+        if($count>$limit)$this->fail('چند دقیقه دیگر تلاش کنید',429);
+    }
+    public function actionRegister(){
+        $this->rateLimit('register',10);
+        return $this->createDriver(9);
+    }
+    public function actionSignup(){return $this->createDriver(10);}
+    private function createDriver($status){
         $name=strtolower(trim($this->text('username')));
         $full=trim($this->text('fullname'));
         $pw=$this->text('password');
@@ -83,6 +93,8 @@ final class UsersController extends Controller {
         if(!preg_match('/^(?=.*\p{Nd})[\p{L}\p{Nd} -]{3,32}$/uD',$num)||mb_strlen(str_replace([' ','-'],'',$num))<3)
             $this->fail('پلاک خودرو الزامی است و باید شامل عدد باشد');
         $u=new User;
+        $u->status=$status;
+        $u->is_backend=0;
         $u->username=$name; $u->name_and_fam=$full; $u->setPassword($pw);
         $u->created_at=$u->updated_at=time();
         try{
@@ -91,13 +103,20 @@ final class UsersController extends Controller {
                 $this->db->createCommand()->insert('vehicle',['user_id'=>$u->id,'num'=>$num])->execute();
             });
         }catch(yii\db\IntegrityException $e){$this->fail('نام کاربری تکراری است',409);}
-        return $this->ok(['id'=>$u->id]);
+        return $this->ok(['id'=>$u->id,'pending'=>$status===9]);
+    }
+    public function actionApprove(){
+        $id=(int)($this->body['id']??0);
+        $updated=User::updateAll(['status'=>10,'updated_at'=>time()],['id'=>$id,'status'=>9,'is_backend'=>0]);
+        if(!$updated)$this->fail('درخواست در حال انتظار پیدا نشد',409);
+        return $this->ok();
     }
     public function actionDrivers(){
-        $rows=User::find()->leftJoin('vehicle v','v.user_id=user.id')->select(['user.id','plate'=>'v.num','username','name_and_fam','seen','latitude','longitude','accuracy'])
-            ->where(['is_backend'=>0,'status'=>10])->orderBy(['seen'=>SORT_DESC,'user.id'=>SORT_DESC])->asArray()->all();
+        $rows=User::find()->leftJoin('vehicle v','v.user_id=user.id')->select(['user.id','status','plate'=>'v.num','username','name_and_fam','seen','latitude','longitude','accuracy'])
+            ->where(['is_backend'=>0,'status'=>[9,10]])->orderBy(['status'=>SORT_ASC,'seen'=>SORT_DESC,'user.id'=>SORT_DESC])->asArray()->all();
         foreach($rows as &$row){
-            $row['active']=$row['seen'] && $row['seen']>time()-90;
+            $row['pending']=(int)$row['status']===9;
+            $row['active']=!$row['pending'] && $row['seen'] && $row['seen']>time()-90;
             if(!$row['active'])$row=array_replace($row,self::CLEAR_POINT);
         }
         return $this->ok($rows);

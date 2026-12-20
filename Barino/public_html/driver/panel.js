@@ -7,7 +7,7 @@ async function api(action,data={}){
  const j=await r.json();if(!j.success)throw Error(j.message);return j.data;
 }
 function reset(){
- token='';clearInterval(timer);markers?.clearLayers();$('list').replaceChildren();$('dashboard').hidden=$('exit').hidden=true;$('login').hidden=false;$('dialog').close();$('create').reset();first=true;
+ token='';clearInterval(timer);markers?.clearLayers();$('list').replaceChildren();$('pending').replaceChildren();$('dashboard').hidden=$('exit').hidden=true;$('login').hidden=false;$('dialog').close();$('create').reset();first=true;
  if(map)map.setView([32.4,53.7],5)
 }
 function button(label,fn,cls=''){
@@ -20,11 +20,20 @@ async function refresh(){
   const drivers=await api('drivers');if(!token||ticket!==version)return;
   $('error').textContent='';markers.clearLayers();$('list').replaceChildren();
   let points=[];
+  const pending=drivers.filter(d=>d.pending).length;
+  $('pending').hidden=!pending;
+  $('pending').textContent='در انتظار تأیید مدیر ('+pending+')';
   for(const d of drivers){
    const el=document.createElement('div');el.className='row';
    const col=document.createElement('div'), label=document.createElement('b'),info=document.createElement('small');
-   label.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک');info.textContent=d.username+' • '+(d.active?'فعال • '+new Date(d.seen*1000).toLocaleTimeString('fa-IR'):'بدون موقعیت زنده');
+   label.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک');info.textContent=d.username+' • '+(d.pending?'در انتظار تأیید':d.active?'فعال • '+new Date(d.seen*1000).toLocaleTimeString('fa-IR'):'بدون موقعیت زنده');
    col.append(label,document.createElement('br'),info);el.append(col);
+   if(d.pending){
+    el.append(button('تأیید',async()=>{
+      if(!confirm('ورود '+d.name_and_fam+' با پلاک '+d.plate+' تأیید شود؟'))return;
+      try{await api('approve',{id:d.id});await refresh()}catch(e){$('error').textContent=e.message}
+    }));
+   }
    if(d.active){
     const p=[+d.latitude,+d.longitude];points.push(p);
     const tip=document.createElement('div');tip.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک')+' • دقت '+Math.round(d.accuracy)+' متر';
@@ -35,11 +44,11 @@ async function refresh(){
     if(!confirm('حساب '+d.name_and_fam+' غیرفعال و موقعیت حذف شود؟'))return;
     try{await api('disable',{id:d.id});await refresh()}catch(e){$('error').textContent=e.message}
    },'remove'));
-   $('list').append(el);
+   $(d.pending?'pending':'list').append(el);
   }
-  $('state').textContent=points.length+' فعال از '+drivers.length+' راننده • '+new Date().toLocaleTimeString('fa-IR');
+  $('state').textContent=points.length+' فعال از '+(drivers.length-pending)+' راننده • '+new Date().toLocaleTimeString('fa-IR');
   if(first && points.length){map.fitBounds(points,{maxZoom:15,padding:[32,32]});first=false}
- }catch(e){if(ticket===version){markers?.clearLayers();$('list').replaceChildren();$('state').textContent='';$('error').textContent='به‌روزرسانی انجام نشد. '+e.message}}
+ }catch(e){if(ticket===version){markers?.clearLayers();$('list').replaceChildren();$('pending').replaceChildren();$('state').textContent='';$('error').textContent='به‌روزرسانی انجام نشد. '+e.message}}
 }
 $('login').onsubmit=async e=>{
  e.preventDefault();const f=e.target;f.querySelector('button').disabled=true;

@@ -25,11 +25,11 @@ dialog{border:none;border-radius:16px;padding:0}dialog form{margin:0;border:none
 <div id="error" role="alert"></div>
 <form id="login"><h1>ورود مدیر</h1><label>نام کاربری<input dir="ltr" name="username" required autocomplete="username"></label><label>رمز عبور<input dir="ltr" name="password" type="password" required autocomplete="current-password"></label><button>ورود به پنل</button></form>
 <main hidden id="dashboard"><aside><section><strong>رانندگان</strong><button id="add">＋ ثبت راننده</button></section>
-<p id="state"></p><div id="list"></div></aside><div id="map"></div></main>
+<p id="state"></p><div id="pending" style="border-radius:12px;background:#fff3dc;padding:10px" hidden></div><div id="list"></div></aside><div id="map"></div></main>
 <dialog id="dialog"><form id="create"><h2>حساب راننده</h2>
 <label>نام و نام خانوادگی<input required name="fullname" minlength="2" maxlength="100"></label>
 <label>پلاک خودرو<input name="plate" placeholder="مثلاً ۱۲ ب ۳۴۵ ایران ۶۷" required minlength="3" maxlength="32" autocomplete="off"></label>
 <label>نام کاربری انگلیسی یا شماره موبایل<input dir="ltr" name="username" required pattern="[a-zA-Z0-9._\-]{3,48}" autocomplete="off"></label>
 <label>رمز عبور (حداقل ۱۰ کاراکتر)<input type="password" name="password" minlength="10" required autocomplete="new-password"></label>
 <p id="notice"></p><section><button>ایجاد حساب</button><button type="button" id="cancel">انصراف</button></section></form></dialog>
-<script src="map/leaflet.js"></script><script src="panel.js?v=2"></script></html>
+<script src="map/leaflet.js"></script><script src="panel.js?v=3"></script></html>
