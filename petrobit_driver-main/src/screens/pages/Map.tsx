@@ -1,201 +1,64 @@
-import React, { useEffect, useState } from "react";
-import { View, TouchableOpacity, StyleSheet } from "react-native";
+import React,{useEffect,useRef,useState} from "react";
+import {View,Text,AppState,Pressable,StyleSheet,Alert} from "react-native";
 import * as Location from "expo-location";
-import * as TaskManager from "expo-task-manager";
-import { Button, useStyleSheet } from "@ui-kitten/components";
-import io from "socket.io-client";
-import jwt_decode from "jwt-decode";
-import {
-  Container,
-  Content,
-  Text,
-  NavigationAction,
-  HStack,
-  VStack,
-} from "components";
-import Header from "components/Header";
-import Nav from "components/Nav";
-import { request, translate } from "utils/util";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useHomeContext } from "components/MainProvider";
-const socketConnection = async (clinet_id: any, order_id: any, msg: any) => {
-  let token = await AsyncStorage.getItem("token");
-  if (!token) return;
-  const _token: any = jwt_decode(token);
-  msg = `${_token["fullname"]}|${msg}`;
-  const res = await request(
-    `http://petrobitsocket.avishost.com:7878/api?clinet_id=${clinet_id}&order_id=${_token["user_id"]}&msg=${msg}`,
-    "get"
-  );
-  // const socket = io("http://135.181.180.45:5959/", {
-  //   reconnectionDelayMax: 10000,
-  // });
+import {driverApi,Session} from "utils/driver";
 
-  // socket.on("connect_error", (err) => {
-  //   console.log(`connect_error due to ${err.message}`);
-  // });
-
-  // socket.on("connect", () => {
-  //   console.log("user connect");
-  //   socket.emit("sendOrder", [clinet_id, order_id, msg]);
-  // });
-};
-const LOCATION_TRACKING = "location-tracking";
-
-var l1;
-var l2;
-
-function UserLocation() {
-  const { lang } = useHomeContext();
-  const styles = useStyleSheet(themedStyles);
-  const [locationStarted, setLocationStarted] = React.useState(false);
-
-  const startLocationTracking = async () => {
-    await Location.startLocationUpdatesAsync(LOCATION_TRACKING, {
-      accuracy: Location.Accuracy.Highest,
-      timeInterval: 1000,
-      distanceInterval: 0,
-      foregroundService: {
-        notificationTitle: "Location Updates",
-        notificationBody: "This app is using your location in the background.",
-        notificationColor: "#FFD700",
-      },
-    });
-    const hasStarted = await Location.hasStartedLocationUpdatesAsync(
-      LOCATION_TRACKING
-    );
-    setLocationStarted(hasStarted);
-    console.log("tracking started?", hasStarted);
-  };
-
-  React.useEffect(() => {
-    const config = async () => {
-      let resf = await Location.requestForegroundPermissionsAsync();
-      if (resf.status != "granted") {
-        console.log("Permission to access location was denied");
-      } else {
-        console.log("Permission to access location granted");
-      }
-    };
-
-    config();
-  }, []);
-
-  const startLocation = () => {
-    startLocationTracking();
-  };
-
-  const stopLocation = () => {
-    console.log("stop");
-    setLocationStarted(false);
-    TaskManager.isTaskRegisteredAsync(LOCATION_TRACKING).then((tracking) => {
-      if (tracking) {
-        Location.stopLocationUpdatesAsync(LOCATION_TRACKING);
-      }
-    });
-  };
-  useEffect(() => {
-    if (!locationStarted) stopLocation();
-  }, []);
-
-  return (
-    <View style={{ width: "100%" }}>
-      {locationStarted ? (
-        <Button
-          style={{ backgroundColor: "#FF7874", width: "100%" }}
-          onPress={stopLocation}
-        >
-          <Text style={styles.btnText}>
-            {translate("End of live broadcast", lang)}
-          </Text>
-        </Button>
-      ) : (
-        <Button
-          style={{ backgroundColor: "#00D672", width: "100%" }}
-          onPress={startLocation}
-        >
-          <Text style={styles.btnText}>
-            {translate("Start live streaming", lang)}
-          </Text>
-        </Button>
-      )}
-    </View>
-  );
+export default function Map({session,onLogout}:{session:Session;onLogout:()=>void}){
+ const [active,setActive]=useState(false),[note,setNote]=useState("ارسال موقعیت خاموش است");
+ const generation=useRef(0), stream=useRef(""), timer=useRef<ReturnType<typeof setTimeout>>();
+ const api=(path:string,data={})=>driverApi(path,data,session.token);
+ function stop(){
+   const key=stream.current;
+   stream.current="";generation.current++;
+   clearTimeout(timer.current);setActive(false);setNote("ارسال موقعیت خاموش است");
+   if(key)api("stop",{stream:key}).catch(()=>{if(!stream.current)setNote("ارسال متوقف شد. نشانگر حداکثر تا ۹۰ ثانیه دیگر پنهان می‌شود.")});
+ }
+ useEffect(()=>{
+   const sub=AppState.addEventListener("change",state=>{if(state!=="active" && stream.current)stop()});
+   return ()=>{sub.remove();clearTimeout(timer.current);generation.current++};
+ },[]);
+ async function start(){
+   if(active)return;
+   const id=++generation.current;
+   setActive(true);setNote("در حال دریافت مجوز موقعیت…");
+   try{
+     const permission=await Location.requestForegroundPermissionsAsync();
+     if(id!==generation.current)return;
+     if(!permission.granted)throw Error("برای ارسال، دسترسی به موقعیت لازم است.");
+     if(AppState.currentState!=="active")throw Error("برنامه را باز نگه دارید.");
+     const {stream:key}=await api("start");
+     if(id!==generation.current||AppState.currentState!=="active"){
+       api("stop",{stream:key}).catch(()=>{});if(id===generation.current)stop();return;
+     }
+     stream.current=key;setNote("در انتظار موقعیت GPS…");
+     async function publish(){
+       if(id!==generation.current)return;
+       try{
+         const {coords}=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High});
+         if(id!==generation.current || AppState.currentState!=="active")return;
+         await api("location",{stream:key,latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy??0});
+         if(id===generation.current)setNote("آخرین ارسال موفق "+new Date().toLocaleTimeString());
+       }catch(e:any){
+         if(id!==generation.current)return;
+         if(e.status===401){stop();onLogout();return}
+         if(e.status===409){stop();return}
+         setNote("ارسال ناموفق بود. بررسی دوباره تا ۱۵ ثانیه دیگر");
+       }
+       if(id===generation.current)timer.current=setTimeout(publish,15000);
+     }
+     publish();
+   }catch(e:any){if(id===generation.current){stop();setNote(e.message);if(e.status===401)onLogout()}}
+ }
+ return <View style={s.wrap}>
+   <Text style={s.title}>{session.fullname}</Text>
+   <Text style={s.text}>با شروع اشتراک، موقعیت فعلی شما تا وقتی این صفحه باز است برای مدیر بارینو روی نقشه نمایش داده می‌شود. با توقف یا خروج از صفحه، ارسال قطع می‌شود.</Text>
+   <Text style={[s.text,{color:active?"#087567":"#506577",marginVertical:28}]}>{note}</Text>
+   <Pressable style={[s.btn,active&&{backgroundColor:"#ae3333"}]} onPress={active?stop:start}>
+     <Text style={[s.text,{color:"white"}]}>{active?"توقف اشتراک موقعیت":"شروع اشتراک موقعیت"}</Text>
+   </Pressable>
+   <Pressable style={{padding:18}} onPress={()=>{stop();api("logout").catch(()=>Alert.alert("خروج محلی انجام شد","ارتباط با سرور برقرار نشد."));onLogout()}}>
+     <Text style={s.text}>خروج از حساب</Text>
+   </Pressable>
+ </View>
 }
-const themedStyles = StyleSheet.create({
-  btnText: {
-    fontSize: 20,
-    backgroundColor: "green",
-    color: "white",
-    paddingHorizontal: 30,
-    paddingVertical: 10,
-    borderRadius: 5,
-    marginTop: 10,
-  },
-  container: {
-    flex: 1,
-  },
-  button: {
-    // margin: 20,
-    // backgroundColor: "#00D672",
-  },
-  button2: {
-    borderRadius: 0,
-    backgroundColor: "#00D672",
-  },
-  header: {
-    borderBottomRightRadius: 24,
-    borderBottomLeftRadius: 24,
-    paddingTop: 24,
-  },
-  content: {},
-  iconHeader: {
-    width: 16,
-    height: 16,
-    tintColor: "text-white-color",
-  },
-  tag: {
-    backgroundColor: "background-basic-color-1",
-    borderRadius: 99,
-    padding: 4,
-    paddingHorizontal: 8,
-  },
-  logo: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 12,
-  },
-  bottom: {
-    paddingTop: 12,
-    paddingHorizontal: 24,
-  },
-  logoApp: {
-    width: 32,
-    height: 32,
-  },
-});
-
-//
-
-TaskManager.defineTask(LOCATION_TRACKING, async ({ data, error }) => {
-  if (error) {
-    console.log("LOCATION_TRACKING task ERROR:", error);
-    return;
-  }
-  if (data && "locations" in data) {
-    const locations: any = data["locations"];
-    let lat = locations[0].coords.latitude;
-    let long = locations[0].coords.longitude;
-
-    l1 = lat;
-    l2 = long;
-    let msg = `${lat},${long}`;
-    console.log(msg);
-    socketConnection(1, 1, msg);
-    console.log(msg);
-  }
-});
-
-export default UserLocation;
+const s=StyleSheet.create({wrap:{flex:1,padding:26,justifyContent:"center",backgroundColor:"#f6faf9"},title:{fontFamily:"Peyda-Bold",textAlign:"center",fontSize:25,color:"#10273b",marginBottom:18},text:{fontFamily:"Peyda-Medium",fontSize:17,lineHeight:29,textAlign:"center",color:"#243e54"},btn:{backgroundColor:"#087567",borderRadius:12,padding:14}})

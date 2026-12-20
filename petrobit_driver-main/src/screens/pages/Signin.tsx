@@ -1,183 +1,34 @@
-import { useNavigation } from "@react-navigation/native";
-import {
-  Button,
-  Icon,
-  Input,
-  Layout,
-  StyleService,
-  useStyleSheet,
-} from "@ui-kitten/components";
-import { useLayout } from "hooks";
-import * as React from "react";
-import { Image, ImageBackground, TouchableOpacity } from "react-native";
-
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import Images from "assets/images";
-import { Text } from "components";
-import { Formik } from "formik";
-import useToggle from "hooks/useToggle";
-import { navigate } from "navigation/RootNavigation";
-import { request, sendAlert } from "utils/util";
-import * as Yup from "yup";
-import { useHomeContext } from "components/MainProvider";
-
-const Signin = React.memo(() => {
-  const { setIsLoading, lang, setLang } = useHomeContext();
-  const { goBack } = useNavigation();
-  const { height, width, top, bottom } = useLayout();
-  const styles = useStyleSheet(themedStyles);
-
-  const [show, setShow] = useToggle(false);
-  const initialValues = { username: "", password: "" };
-  const handleLogin = (values?: any, resetForm?: any) => {
-    request("users/sign-in", "POST", values, true).then((res) => {
-      setIsLoading((e: number) => e - 1);
-      console.log(res);
-      if (!res.success) {
-        sendAlert(res.message);
-        return;
-      }
-      if (res.data.lang) {
-        AsyncStorage.setItem("lang", res.data.lang);
-        setLang(res.data.lang);
-      }
-      if (res.data.token) {
-        AsyncStorage.setItem("token", res.data.token);
-        resetForm(initialValues);
-        navigate("Home");
-      }
-    });
-  };
-  AsyncStorage.getItem(`auth`).then((token) => {
-    if (token) {
-      navigate("Home");
-    }
-  });
-  const validationSchema = Yup.object().shape({
-    username: Yup.string().required("Username is required"),
-    password: Yup.string().required("Password is required"),
-  });
-  return (
-    <Layout style={styles.container} level="9">
-      <ImageBackground
-        style={{
-          width: width,
-          height: height,
-          paddingHorizontal: 32,
-          paddingTop: 40,
-        }}
-        source={Images.auth.background_01}
-      >
-        <Image
-          source={Images.logo}
-          //@ts-ignore
-          style={styles.logo}
-        />
-        <Text category="h3" center marginBottom={36}>
-          Login
-        </Text>
-        <Formik
-          initialValues={initialValues}
-          onSubmit={(values, { resetForm }) => {
-            handleLogin(values, resetForm);
-          }}
-          validationSchema={validationSchema}
-        >
-          {({
-            handleChange,
-            handleBlur,
-            handleSubmit,
-            values,
-            errors,
-            touched,
-          }) => (
-            <>
-              <Input
-                style={styles.input}
-                textAlign={"right"}
-                placeholder="Username"
-                onChangeText={handleChange("username")}
-                onBlur={handleBlur("username")}
-                value={values.username}
-              />
-              {errors.username && touched.username && (
-                <Text style={{ color: "red" }}>{errors.username}</Text>
-              )}
-              <Input
-                style={styles.input}
-                textAlign={"right"}
-                placeholder="Password"
-                secureTextEntry={!show}
-                accessoryRight={
-                  <TouchableOpacity onPress={setShow}>
-                    <Icon
-                      pack="assets"
-                      name={show ? "eye" : "eye_close"}
-                      style={styles.icon}
-                    />
-                  </TouchableOpacity>
-                }
-                onChangeText={handleChange("password")}
-                onBlur={handleBlur("password")}
-                value={values.password}
-              />
-              {errors.password && touched.password && (
-                <Text style={{ color: "red" }}>{errors.password}</Text>
-              )}
-              <Button
-                children={"Login"}
-                style={styles.button}
-                onPress={() => handleSubmit()}
-                accessoryLeft={<Icon pack="assets" name="caret_left" />}
-              />
-            </>
-          )}
-        </Formik>
-      </ImageBackground>
-      {/* <HStack style={styles.bottom}>
-        <Text category="callout" status="primary" >فراموشی کلمه عبور</Text>
-        <Text category="callout" status="primary" onPress={() => navigate('Signup')}>
-          ثبت نام
-        </Text>
-      </HStack> */}
-    </Layout>
-  );
-});
-
-export default Signin;
-
-const themedStyles = StyleService.create({
-  container: {
-    flex: 1,
-    direction: "ltr",
-  },
-  logo: {
-    width: 48,
-    height: 48,
-    alignSelf: "center",
-    marginBottom: 20,
-  },
-  icon: {
-    width: 20,
-    height: 20,
-    tintColor: "text-placeholder-color",
-  },
-  input: {
-    // marginTop: 32,
-    marginTop: 24,
-  },
-  button: {
-    marginTop: 24,
-  },
-  buttonSubmit: {
-    width: "100%",
-    justifyContent: "space-between",
-  },
-  bottom: {
-    position: "absolute",
-    zIndex: 1000,
-    bottom: 32,
-    left: 32,
-    right: 32,
-  },
-});
+import React, { useState } from "react";
+import { Image, KeyboardAvoidingView, ScrollView, Text, TextInput, Pressable, StyleSheet } from "react-native";
+import { driverApi, Session } from "utils/driver";
+export default function Signin({onLogin}:{onLogin:(session:Session)=>void}) {
+  const [username,user]=useState(""), [password,pass]=useState("");
+  const [busy,working]=useState(false), [error,setError]=useState("");
+  async function submit(){
+    if(busy)return;
+    if(!username.trim()||!password){setError("نام کاربری و رمز عبور را وارد کنید.");return;}
+    working(true);setError("");
+    try{onLogin(await driverApi("sign-in",{username:username.trim(),password}));}
+    catch(e:any){setError(e.message);working(false);}
+  }
+  return <KeyboardAvoidingView style={{flex:1,backgroundColor:"#f6faf9"}} behavior="height">
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.wrap}>
+      <Image source={require("../../../assets/truck_logo.png")} style={{height:70,width:70,alignSelf:"center"}} />
+      <Text style={s.title}>بارینو | ورود راننده</Text>
+      <Text style={s.label}>نام کاربری</Text>
+      <TextInput accessibilityLabel="نام کاربری" value={username} onChangeText={user} autoCapitalize="none" autoCorrect={false} style={s.input}/>
+      <Text style={s.label}>رمز عبور</Text>
+      <TextInput accessibilityLabel="رمز عبور" value={password} onChangeText={pass} secureTextEntry autoCapitalize="none" onSubmitEditing={submit} style={s.input}/>
+      {!!error && <Text style={[s.label,{color:"#a12d2d"}]}>{error}</Text>}
+      <Pressable disabled={busy} onPress={submit} style={s.button}><Text style={s.cta}>{busy?"در حال ورود…":"ورود"}</Text></Pressable>
+    </ScrollView>
+  </KeyboardAvoidingView>
+}
+const s=StyleSheet.create({
+ wrap:{flexGrow:1,justifyContent:"center",padding:28,paddingTop:52},
+ title:{fontFamily:"Peyda-Bold",fontSize:26,textAlign:"center",color:"#10273b",marginVertical:24},
+ label:{fontFamily:"Peyda-Medium",textAlign:"right",fontSize:16,color:"#23465a",marginBottom:6},
+ input:{backgroundColor:"white",borderWidth:1,borderColor:"#cad7df",borderRadius:12,padding:12,marginBottom:18,textAlign:"left",fontSize:17},
+ button:{backgroundColor:"#087567",marginTop:8,borderRadius:12,padding:13},
+ cta:{color:"white",textAlign:"center",fontFamily:"Peyda-Bold",fontSize:19}
+})
