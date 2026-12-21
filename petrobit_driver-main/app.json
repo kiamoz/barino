@@ -55,9 +55,18 @@
           "isAndroidBackgroundLocationEnabled": true
         }
       ],
-      ["expo-splash-screen", {"image":"./assets/truck_logo.png","imageWidth":200,"resizeMode":"contain","backgroundColor":"#ffffff"}],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/truck_logo.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
       "expo-secure-store",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
