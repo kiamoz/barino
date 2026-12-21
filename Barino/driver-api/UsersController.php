@@ -21,6 +21,9 @@ final class UsersController extends Controller {
         $v=$this->body[$field]??'';
         return is_string($v)?$v:'';
     }
+    private function normalizeDigits($value){
+        return strtr($value,['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+    }
     private function bootstrap(){
         $base=Yii::$app->basePath;
         if(!is_file($base.'/initial.hash') && !is_file($base.'/vehicle.migrate') && !is_file($base.'/waybill.migrate'))return;
@@ -59,7 +62,11 @@ final class UsersController extends Controller {
     private function profile($u){return ['user_id'=>(int)$u->id,'plate'=>(new yii\db\Query)->select('num')->from('vehicle')->where(['user_id'=>$u->id])->scalar()?:null,'fullname'=>$u->name_and_fam,'username'=>$u->username,'admin'=>(bool)$u->is_backend,'has_waybill'=>(bool)(new yii\db\Query)->from('driver_waybill')->where(['user_id'=>$u->id])->exists()];}
     public function actionMe(){return $this->ok($this->profile($this->user));}
     public function actionSignIn(){
-        $name=strtolower(trim($this->text('username')));
+        $name=trim($this->text('username'));
+        if($this->text('client')!=='admin'){
+            $name=$this->normalizeDigits($name);
+            if(!preg_match('/^09[0-9]{9}$/D',$name))$this->fail('شماره موبایل باید ۱۱ رقم باشد و با ۰۹ شروع شود');
+        }else $name=strtolower($name);
         $pw=$this->text('password');
         $now=time();
         $this->rateLimit('login',25);
@@ -86,19 +93,16 @@ final class UsersController extends Controller {
     }
     public function actionSignup(){return $this->createDriver(10);}
     private function createDriver($status){
-        $name=strtolower(trim($this->text('username')));
+        $name=$this->normalizeDigits(trim($this->text('username')));
         $full=trim($this->text('fullname'));
         $pw=$this->text('password');
-        if(!preg_match('/^[a-z0-9._-]{3,48}$/D',$name))
-            $this->fail('نام کاربری باید ۳ تا ۴۸ نویسهٔ انگلیسی، عدد یا نقطه باشد');
+        if(!preg_match('/^09[0-9]{9}$/D',$name))
+            $this->fail('شماره موبایل باید ۱۱ رقم باشد و با ۰۹ شروع شود');
         if(mb_strlen($full)<2||mb_strlen($full)>100)
             $this->fail('نام و نام خانوادگی باید بین ۲ تا ۱۰۰ نویسه باشد');
         if(mb_strlen($pw)<6||strlen($pw)>72)
             $this->fail('رمز عبور باید حداقل ۶ نویسه و حداکثر ۷۲ بایت باشد');
-        $num=strtr(trim($this->text('plate')),[
-            '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
-            '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9'
-        ]);
+        $num=$this->normalizeDigits(trim($this->text('plate')));
         $compact=preg_replace('/[\s\x{200c}\x{200e}\x{200f}-]+/u','',$num);
         if(!preg_match('/^([0-9]{2})ع([0-9]{3})(?:ایران)?([0-9]{2})$/uD',$compact,$parts))
             $this->fail('پلاک کامیون را به‌شکل ۱۲ع۳۴۵ ایران ۶۷ وارد کنید (۲ رقم، ع، ۳ رقم، کد ۲ رقمی)');
@@ -113,7 +117,7 @@ final class UsersController extends Controller {
                 $u->insert(false);
                 $this->db->createCommand()->insert('vehicle',['user_id'=>$u->id,'num'=>$num])->execute();
             });
-        }catch(yii\db\IntegrityException $e){$this->fail('نام کاربری تکراری است',409);}
+        }catch(yii\db\IntegrityException $e){$this->fail('این شماره موبایل قبلاً ثبت شده است',409);}
         return $this->ok(['id'=>$u->id,'pending'=>$status===9]);
     }
     public function actionApprove(){

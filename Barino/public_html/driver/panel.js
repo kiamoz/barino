@@ -102,6 +102,8 @@ $('dialog').onclose=()=>$('create').reset();
 $('create').onsubmit=async e=>{
  e.preventDefault();const f=e.target;f.querySelector('button').disabled=true;
  const data=Object.fromEntries(new FormData(f));
+ data.username=data.username.replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632));
+ if(!/^09[0-9]{9}$/.test(data.username)){$('notice').textContent='شماره موبایل باید ۱۱ رقم باشد و با ۰۹ شروع شود.';f.querySelector('button').disabled=false;return}
  data.plate=$('plateFirst').value+'ع'+$('plateMiddle').value+' ایران '+$('plateRegion').value;
  try{await api('signup',data);$('dialog').close();await refresh()}
  catch(e){$('notice').textContent=e.message}finally{f.querySelector('button').disabled=false}

@@ -38,7 +38,7 @@ dialog{border:none;border-radius:16px;padding:0}dialog form{margin:0;border:none
 <dialog id="dialog"><form id="create"><h2>حساب راننده</h2>
 <label>نام و نام خانوادگی<input required name="fullname" minlength="2" maxlength="100"></label>
 <fieldset class="iran-plate"><legend>پلاک کامیون عمومی</legend><div class="plate-fields"><input aria-label="دو رقم اول پلاک" id="plateFirst" inputmode="numeric" maxlength="2" placeholder="۱۲" required><b>ع</b><input aria-label="سه رقم وسط پلاک" id="plateMiddle" inputmode="numeric" maxlength="3" placeholder="۳۴۵" required><div class="iran-code"><small>ایران</small><input aria-label="کد دو رقمی ایران" id="plateRegion" inputmode="numeric" maxlength="2" placeholder="۶۷" required></div></div></fieldset>
-<label>نام کاربری انگلیسی یا شماره موبایل<input dir="ltr" name="username" required pattern="[a-zA-Z0-9._\-]{3,48}" autocomplete="off"></label>
+<label>شماره موبایل راننده<input dir="ltr" name="username" type="tel" inputmode="numeric" required pattern="09[0-9]{9}" maxlength="11" placeholder="09123456789" autocomplete="off"></label>
 <label>رمز عبور (حداقل ۶ نویسه)<input type="password" name="password" minlength="6" required autocomplete="new-password"></label>
 <p id="notice"></p><section><button>ایجاد حساب</button><button type="button" id="cancel">انصراف</button></section></form></dialog>
 <dialog id="waybillDialog"><form method="dialog"><h2>تصویر بارنامه</h2><img id="waybillImage" class="waybill-img" alt="تصویر بارنامه راننده"><button>بستن</button></form></dialog>
