@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let token='',map,markers,timer,first=true;
+let token='',map,markers,timer,first=true,activeView='all';
 async function api(action,data={}){
  const r=await fetch('/driver/api.php?route=v1/users/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Driver-Token':token},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
  if(r.status===401 && token) reset();
@@ -8,7 +8,7 @@ async function api(action,data={}){
  if(!r.ok||!j.success)throw Error(j.message||'درخواست انجام نشد (HTTP '+r.status+')');return j.data;
 }
 function reset(){
-  token='';clearInterval(timer);markers?.clearLayers();$('list').replaceChildren();$('pending').replaceChildren();$('suspendedList').replaceChildren();$('rejectedList').replaceChildren();$('dashboard').hidden=$('exit').hidden=true;$('login').hidden=false;$('dialog').close();$('waybillDialog').close();$('create').reset();first=true;
+  token='';clearInterval(timer);markers?.clearLayers();$('list').replaceChildren();$('waybillList').replaceChildren();$('pending').replaceChildren();$('suspendedList').replaceChildren();$('rejectedList').replaceChildren();$('dashboard').hidden=$('exit').hidden=true;$('login').hidden=false;$('dialog').close();$('waybillDialog').close();$('create').reset();first=true;activeView='all';document.querySelectorAll('#driverMenu button').forEach(b=>b.classList.toggle('active',b.dataset.view==='all'));
  if(map)map.setView([32.4,53.7],5)
 }
 function button(label,fn,cls=''){
@@ -19,19 +19,23 @@ async function refresh(){
  const ticket=++version;
  try{
   const drivers=await api('drivers');if(!token||ticket!==version)return;
-  $('error').textContent='';markers.clearLayers();$('list').replaceChildren();$('suspendedList').replaceChildren();$('rejectedList').replaceChildren();
+  $('error').textContent='';markers.clearLayers();$('list').replaceChildren();$('waybillList').replaceChildren();$('suspendedList').replaceChildren();$('rejectedList').replaceChildren();
   let points=[];
   const pending=drivers.filter(d=>d.pending).length;
   const suspended=drivers.filter(d=>d.suspended).length;
   const rejected=drivers.filter(d=>d.rejected).length;
-  $('empty').hidden=drivers.length>0;
-  $('pending').hidden=!pending;
+  let shown=0;
+  $('pending').hidden=!pending||!(activeView==='all'||activeView==='pending');
   $('pending').textContent='در انتظار تأیید مدیر ('+pending+')';
-  $('suspended').hidden=!suspended;
+  $('suspended').hidden=!suspended||!(activeView==='all'||activeView==='suspended');
   $('suspended').textContent='رانندگان معلق ('+suspended+')';
-  $('rejected').hidden=!rejected;
+  $('rejected').hidden=!rejected||!(activeView==='all'||activeView==='rejected');
   $('rejected').textContent='درخواست‌های ردشده ('+rejected+')';
+  $('waybillNote').hidden=activeView!=='waybills';
   for(const d of drivers){
+   const matches=activeView==='all'||(activeView==='active'&&!d.pending&&!d.suspended&&!d.rejected)||(activeView==='pending'&&d.pending)||(activeView==='waybills'&&d.has_waybill)||(activeView==='suspended'&&d.suspended)||(activeView==='rejected'&&d.rejected);
+   if(!matches)continue;
+   shown++;
    const el=document.createElement('div');el.className='row';
    const col=document.createElement('div'), label=document.createElement('b'),info=document.createElement('small');
    label.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک');info.textContent=d.username+' • '+(d.pending?'در انتظار تأیید':d.rejected?'درخواست رد شده':d.suspended?'معلق':d.active?'فعال • '+new Date(d.seen*1000).toLocaleTimeString('fa-IR'):'تأییدشده • بدون موقعیت زنده');
@@ -66,11 +70,13 @@ async function refresh(){
      try{await api('suspend',{id:d.id});await refresh()}catch(e){$('error').textContent=e.message}
     },'remove'));
    }
-   $(d.pending?'pending':d.suspended?'suspendedList':d.rejected?'rejectedList':'list').append(el);
+   $(activeView==='waybills'?'waybillList':d.pending?'pending':d.suspended?'suspendedList':d.rejected?'rejectedList':'list').append(el);
   }
-  $('state').textContent=points.length+' دارای موقعیت زنده • '+drivers.length+' راننده • '+new Date().toLocaleTimeString('fa-IR');
+  $('empty').hidden=shown>0;
+  $('empty').textContent=activeView==='waybills'?'هنوز بارنامه‌ای دریافت نشده است.':activeView==='pending'?'درخواستی برای تأیید وجود ندارد.':activeView==='suspended'?'رانندهٔ معلقی وجود ندارد.':activeView==='rejected'?'درخواست ردشده‌ای وجود ندارد.':activeView==='active'?'رانندهٔ تأییدشده‌ای وجود ندارد.':'هنوز راننده‌ای ثبت نشده است.';
+  $('state').textContent=points.length+' دارای موقعیت زنده • '+shown+' مورد در این فهرست • '+new Date().toLocaleTimeString('fa-IR');
   if(first && points.length){map.fitBounds(points,{maxZoom:15,padding:[32,32]});first=false}
- }catch(e){if(ticket===version){markers?.clearLayers();$('list').replaceChildren();$('pending').replaceChildren();$('state').textContent='';$('error').textContent='به‌روزرسانی انجام نشد. '+e.message}}
+ }catch(e){if(ticket===version){markers?.clearLayers();$('list').replaceChildren();$('waybillList').replaceChildren();$('pending').replaceChildren();$('suspendedList').replaceChildren();$('rejectedList').replaceChildren();$('state').textContent='';$('error').textContent='به‌روزرسانی انجام نشد. '+e.message}}
 }
 $('login').onsubmit=async e=>{
  e.preventDefault();const f=e.target;f.querySelector('button').disabled=true;
@@ -85,6 +91,10 @@ $('login').onsubmit=async e=>{
   map.invalidateSize();timer=setInterval(refresh,12000);await refresh();
  }catch(e){$('error').textContent=e.message}finally{f.querySelector('button').disabled=false}
 };
+$('driverMenu').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-view]');if(!b)return;
+ activeView=b.dataset.view;document.querySelectorAll('#driverMenu button').forEach(x=>x.classList.toggle('active',x===b));refresh();
+});
 $('exit').onclick=async()=>{try{await api('logout')}finally{reset()}};
 $('add').onclick=()=>{$('notice').textContent='';$('dialog').showModal()};
 $('cancel').onclick=()=>$('dialog').close();

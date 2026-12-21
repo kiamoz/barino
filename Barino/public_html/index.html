@@ -16,21 +16,24 @@ form button{width:100%}button:disabled{opacity:.5}#map{height:78vh;direction:ltr
 h1,h2{margin:0 0 12px;font-size:20px}small,#state{color:#53687b;font-size:13px}
 .row{border-top:1px solid #e6eaed;padding:14px 0;overflow-wrap:anywhere}
 .row button{padding:4px 9px;background:#e4f6f0;color:#006658;font-size:13px;flex-shrink:0}
+.nav-menu{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.nav-menu button{text-align:right;background:#eef3f6;color:#23465a;font-size:13px}.nav-menu button.active{background:#087567;color:#fff}.nav-menu button:last-child{grid-column:1/-1}
 .row .remove{background:none;color:#a43435}#error{background:#ffeadf;color:#8e281e;text-align:center}
 dialog{border:none;border-radius:16px;padding:0}dialog form{margin:0;border:none}dialog::backdrop{background:#0d24368a}
+.iran-plate{border:0;padding:0;margin:0 0 16px}.iran-plate legend{font-weight:bold;margin-bottom:6px}.plate-fields{height:55px;display:flex;align-items:center;justify-content:space-around;background:#f4d45d;border:2px solid #263746;border-radius:8px;direction:ltr}.plate-fields input{width:54px;margin:0;padding:3px;text-align:center;background:transparent;border:0;font-size:19px;font-weight:bold}.plate-fields b{font-size:21px}.iran-code{height:50px;border-left:1px solid #59666a;display:grid;place-items:center;padding:0 4px}.iran-code small{font-size:10px;color:#152b36}.iran-code input{width:42px;font-size:15px}.waybill-img{display:block;max-width:min(86vw,720px);max-height:75vh;margin:12px auto}.muted{color:#8e281e}
 [hidden]{display:none!important}.leaflet-popup-content{direction:rtl;text-align:right;font:14px Tahoma}
 @media(max-width:740px){main{grid-template-columns:1fr}#map{height:52vh;grid-row:1}aside{max-height:none}header strong{font-size:17px}}
 </style>
 <header><strong><b>بارینو</b> مدیریت رانندگان</strong><button hidden id="exit">خروج</button></header>
 <div id="error" role="alert"></div>
 <form id="login"><h1>ورود مدیر</h1><label>نام کاربری<input dir="ltr" name="username" required autocomplete="username"></label><label>رمز عبور<input dir="ltr" name="password" type="password" required autocomplete="current-password"></label><button>ورود به پنل</button></form>
-<main hidden id="dashboard"><aside><section><strong>رانندگان</strong><button id="add">＋ ثبت راننده</button></section>
-<p id="state"></p><div id="pending" style="border-radius:12px;background:#fff3dc;padding:10px" hidden></div><div id="list"></div></aside><div id="map"></div></main>
+<main hidden id="dashboard"><aside><section><strong>مدیریت رانندگان</strong><button id="add">＋ ثبت راننده</button></section>
+<nav id="driverMenu" class="nav-menu" aria-label="منوی مدیریت رانندگان"><button type="button" class="active" data-view="all">همه رانندگان</button><button type="button" data-view="active">تأییدشده‌ها</button><button type="button" data-view="pending">در انتظار تأیید</button><button type="button" data-view="waybills">بارنامه‌ها</button><button type="button" data-view="suspended">معلق‌ها</button><button type="button" data-view="rejected">ردشده‌ها</button></nav>
+<p id="state"></p><small id="waybillNote" hidden>تصویر بارنامه خارج از پوشهٔ عمومی سایت نگهداری می‌شود و فقط از همین فهرست قابل مشاهده است.</small><div id="pending" style="border-radius:12px;background:#fff3dc;padding:10px" hidden></div><div id="suspended" style="border-radius:12px;background:#ffe8e8;padding:10px" hidden></div><div id="rejected" style="border-radius:12px;background:#f0eafa;padding:10px" hidden></div><p id="empty" hidden></p><div id="list"></div><div id="waybillList"></div><div id="suspendedList"></div><div id="rejectedList"></div></aside><div id="map"></div></main>
 <dialog id="dialog"><form id="create"><h2>حساب راننده</h2>
 <label>نام و نام خانوادگی<input required name="fullname" minlength="2" maxlength="100"></label>
-<label>پلاک خودرو<input name="plate" placeholder="مثلاً ۱۲ ب ۳۴۵ ایران ۶۷" required minlength="3" maxlength="32" autocomplete="off"></label>
+<fieldset class="iran-plate"><legend>پلاک کامیون عمومی</legend><div class="plate-fields"><input aria-label="دو رقم اول پلاک" id="plateFirst" inputmode="numeric" maxlength="2" placeholder="۱۲" required><b>ع</b><input aria-label="سه رقم وسط پلاک" id="plateMiddle" inputmode="numeric" maxlength="3" placeholder="۳۴۵" required><div class="iran-code"><small>ایران</small><input aria-label="کد دو رقمی ایران" id="plateRegion" inputmode="numeric" maxlength="2" placeholder="۶۷" required></div></div></fieldset>
 <label>نام کاربری انگلیسی یا شماره موبایل<input dir="ltr" name="username" required pattern="[a-zA-Z0-9._\-]{3,48}" autocomplete="off"></label>
 <label>رمز عبور (حداقل ۶ نویسه)<input type="password" name="password" minlength="6" required autocomplete="new-password"></label>
 <p id="notice"></p><section><button>ایجاد حساب</button><button type="button" id="cancel">انصراف</button></section></form></dialog>
-<script src="/driver/map/leaflet.js"></script><script src="/driver/panel.js?v=4"></script></html>
-
+<dialog id="waybillDialog"><form method="dialog"><h2>تصویر بارنامه</h2><img id="waybillImage" class="waybill-img" alt="تصویر بارنامه راننده"><button>بستن</button></form></dialog>
+<script src="/driver/map/leaflet.js"></script><script src="/driver/panel.js?v=5"></script></html>
