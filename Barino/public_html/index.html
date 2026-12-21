@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>بارینو | مدیریت رانندگان</title>
+<link rel="stylesheet" href="/driver/map/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#10273b;font:15px/1.9 Tahoma,Arial,sans-serif}
+header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{background:#10273b;color:white;padding:13px 4vw}strong{font-size:21px}header b{color:#7ee2c7;margin-left:10px}
+main{width:93%;margin:24px auto;display:grid;grid-template-columns:335px 1fr;gap:20px}
+aside,form,#map{background:white;border:1px solid #dfe6ea;border-radius:16px;overflow:hidden}
+aside{padding:18px;max-height:80vh;overflow:auto}form{width:min(390px,92vw);padding:24px;margin:12vh auto}
+input,button{font:inherit;border:1px solid #cad7df;padding:9px 14px;border-radius:9px}
+input{width:100%;margin:4px 0 15px}button{background:#087567;color:white;cursor:pointer;border:none}
+form button{width:100%}button:disabled{opacity:.5}#map{height:78vh;direction:ltr}
+h1,h2{margin:0 0 12px;font-size:20px}small,#state{color:#53687b;font-size:13px}
+.row{border-top:1px solid #e6eaed;padding:14px 0;overflow-wrap:anywhere}
+.row button{padding:4px 9px;background:#e4f6f0;color:#006658;font-size:13px;flex-shrink:0}
+.row .remove{background:none;color:#a43435}#error{background:#ffeadf;color:#8e281e;text-align:center}
+dialog{border:none;border-radius:16px;padding:0}dialog form{margin:0;border:none}dialog::backdrop{background:#0d24368a}
+[hidden]{display:none!important}.leaflet-popup-content{direction:rtl;text-align:right;font:14px Tahoma}
+@media(max-width:740px){main{grid-template-columns:1fr}#map{height:52vh;grid-row:1}aside{max-height:none}header strong{font-size:17px}}
+</style>
+<header><strong><b>بارینو</b> مدیریت رانندگان</strong><button hidden id="exit">خروج</button></header>
+<div id="error" role="alert"></div>
+<form id="login"><h1>ورود مدیر</h1><label>نام کاربری<input dir="ltr" name="username" required autocomplete="username"></label><label>رمز عبور<input dir="ltr" name="password" type="password" required autocomplete="current-password"></label><button>ورود به پنل</button></form>
+<main hidden id="dashboard"><aside><section><strong>رانندگان</strong><button id="add">＋ ثبت راننده</button></section>
+<p id="state"></p><div id="pending" style="border-radius:12px;background:#fff3dc;padding:10px" hidden></div><div id="list"></div></aside><div id="map"></div></main>
+<dialog id="dialog"><form id="create"><h2>حساب راننده</h2>
+<label>نام و نام خانوادگی<input required name="fullname" minlength="2" maxlength="100"></label>
+<label>پلاک خودرو<input name="plate" placeholder="مثلاً ۱۲ ب ۳۴۵ ایران ۶۷" required minlength="3" maxlength="32" autocomplete="off"></label>
+<label>نام کاربری انگلیسی یا شماره موبایل<input dir="ltr" name="username" required pattern="[a-zA-Z0-9._\-]{3,48}" autocomplete="off"></label>
+<label>رمز عبور (حداقل ۶ نویسه)<input type="password" name="password" minlength="6" required autocomplete="new-password"></label>
+<p id="notice"></p><section><button>ایجاد حساب</button><button type="button" id="cancel">انصراف</button></section></form></dialog>
+<script src="/driver/map/leaflet.js"></script><script src="/driver/panel.js?v=4"></script></html>
+

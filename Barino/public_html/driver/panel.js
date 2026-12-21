@@ -2,9 +2,10 @@
 const $=id=>document.getElementById(id);
 let token='',map,markers,timer,first=true;
 async function api(action,data={}){
- const r=await fetch('api.php?route=v1/users/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Driver-Token':token},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
+ const r=await fetch('/driver/api.php?route=v1/users/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Driver-Token':token},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
  if(r.status===401 && token) reset();
- const j=await r.json();if(!j.success)throw Error(j.message);return j.data;
+ let j;try{j=await r.json()}catch{throw Error('پاسخ سرور قابل‌خواندن نیست (HTTP '+r.status+')')}
+ if(!r.ok||!j.success)throw Error(j.message||'درخواست انجام نشد (HTTP '+r.status+')');return j.data;
 }
 function reset(){
  token='';clearInterval(timer);markers?.clearLayers();$('list').replaceChildren();$('pending').replaceChildren();$('dashboard').hidden=$('exit').hidden=true;$('login').hidden=false;$('dialog').close();$('create').reset();first=true;

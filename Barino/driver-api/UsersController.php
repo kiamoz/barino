@@ -87,8 +87,12 @@ final class UsersController extends Controller {
         $name=strtolower(trim($this->text('username')));
         $full=trim($this->text('fullname'));
         $pw=$this->text('password');
-        if(!preg_match('/^[a-z0-9._-]{3,48}$/D',$name)||mb_strlen($full)<2||mb_strlen($full)>100||mb_strlen($pw)<10||strlen($pw)>72)
-            $this->fail('نام، نام کاربری انگلیسی و رمز حداقل ۱۰ کاراکتری لازم است');
+        if(!preg_match('/^[a-z0-9._-]{3,48}$/D',$name))
+            $this->fail('نام کاربری باید ۳ تا ۴۸ نویسهٔ انگلیسی، عدد یا نقطه باشد');
+        if(mb_strlen($full)<2||mb_strlen($full)>100)
+            $this->fail('نام و نام خانوادگی باید بین ۲ تا ۱۰۰ نویسه باشد');
+        if(mb_strlen($pw)<6||strlen($pw)>72)
+            $this->fail('رمز عبور باید حداقل ۶ نویسه و حداکثر ۷۲ بایت باشد');
         $num=preg_replace('/[\s\x{200c}\x{200e}\x{200f}]+/u',' ',trim($this->text('plate')));
         if(!preg_match('/^(?=.*\p{Nd})[\p{L}\p{Nd} -]{3,32}$/uD',$num)||mb_strlen(str_replace([' ','-'],'',$num))<3)
             $this->fail('پلاک خودرو الزامی است و باید شامل عدد باشد');

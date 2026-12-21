@@ -8,6 +8,7 @@ export default function Signin({onLogin}:{onLogin:(session:Session)=>void}) {
   async function submit(){
     if(busy)return;
     if(!username.trim()||!password||(register&&(!fullname.trim()||!plate.trim()))){setError("همهٔ فیلدهای الزامی را تکمیل کنید.");return;}
+    if(register&&password.length<6){setError("رمز عبور باید حداقل ۶ نویسه باشد.");return;}
     working(true);setError("");
     try{
       if(register){
@@ -26,7 +27,7 @@ export default function Signin({onLogin}:{onLogin:(session:Session)=>void}) {
       <Text style={s.label}>نام کاربری</Text>
       <TextInput accessibilityLabel="نام کاربری" value={username} onChangeText={user} autoCapitalize="none" autoCorrect={false} style={s.input}/>
       {register&&<><Text style={s.label}>پلاک خودرو</Text><TextInput accessibilityLabel="پلاک خودرو" value={plate} onChangeText={setPlate} maxLength={32} placeholder="مثلاً ۱۲ ب ۳۴۵ ایران ۶۷" style={s.input}/></>}
-      <Text style={s.label}>رمز عبور</Text>
+      <Text style={s.label}>رمز عبور{register?" (حداقل ۶ نویسه)":""}</Text>
       <TextInput accessibilityLabel="رمز عبور" value={password} onChangeText={pass} secureTextEntry autoCapitalize="none" onSubmitEditing={submit} style={s.input}/>
       {!!error && <Text style={[s.label,{color:"#a12d2d"}]}>{error}</Text>}
       <Pressable disabled={busy} onPress={submit} style={s.button}><Text style={s.cta}>{busy?(register?"در حال ثبت…":"در حال ورود…"):register?"ثبت درخواست راننده":"ورود"}</Text></Pressable>

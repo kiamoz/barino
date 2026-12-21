@@ -25,7 +25,7 @@ try {
     ]);
     $path = $_GET['route'] ?? '';
     if (!is_string($path) || !preg_match('~^v1/users/(sign-in|signup|register|approve|drivers|start|location|stop|logout|disable|me)$~D',$path)) {
-        http_response_code(404); echo '{"success":false}'; exit;
+        http_response_code(404); echo '{"success":false,"message":"مسیر API پیدا نشد"}'; exit;
     }
     $result=$app->runAction(substr($path,3));
     echo json_encode($result,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
