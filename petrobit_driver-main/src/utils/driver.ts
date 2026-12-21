@@ -1,5 +1,5 @@
 export const endpoint = "https://barino.avis.host/driver/api.php?route=v1/users/";
-export type Session = { token: string; fullname: string; username: string; plate?: string };
+export type Session = { token: string; fullname: string; username: string; plate?: string; has_waybill?: boolean };
 export async function driverApi(action: string, body: object = {}, token = "") {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);

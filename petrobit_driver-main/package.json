@@ -27,6 +27,7 @@
     "expo-constants": "^14.2.1",
     "expo-dev-client": "~2.1.6",
     "expo-file-system": "^15.2.2",
+    "expo-image-picker": "~14.3.2",
     "expo-location": "~15.1.1",
     "expo-permissions": "~14.1.1",
     "expo-random": "~13.1.1",

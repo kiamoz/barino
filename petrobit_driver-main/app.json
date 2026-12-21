@@ -3,7 +3,7 @@
     "name": "Petrobit Driver",
     "slug": "petrobit-driver",
     "owner": "kiamoz",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "icon": "./assets/truck_logo.png",
     "userInterfaceStyle": "light",
     "splash": {
@@ -47,7 +47,8 @@
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "package": "com.avis.petrobitdriver"
+      "package": "com.avis.petrobitdriver",
+      "versionCode": 2
     },
     "plugins": [
       [
@@ -65,7 +66,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "aa0ddd0e-58a1-4f6a-aa13-286e876472b7"
+        "projectId": "5dd5e40a-6683-43a7-bfe3-58a8230e9c86"
       }
     }
   }

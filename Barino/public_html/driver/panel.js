@@ -8,7 +8,7 @@ async function api(action,data={}){
  if(!r.ok||!j.success)throw Error(j.message||'درخواست انجام نشد (HTTP '+r.status+')');return j.data;
 }
 function reset(){
- token='';clearInterval(timer);markers?.clearLayers();$('list').replaceChildren();$('pending').replaceChildren();$('dashboard').hidden=$('exit').hidden=true;$('login').hidden=false;$('dialog').close();$('create').reset();first=true;
+  token='';clearInterval(timer);markers?.clearLayers();$('list').replaceChildren();$('pending').replaceChildren();$('suspendedList').replaceChildren();$('rejectedList').replaceChildren();$('dashboard').hidden=$('exit').hidden=true;$('login').hidden=false;$('dialog').close();$('waybillDialog').close();$('create').reset();first=true;
  if(map)map.setView([32.4,53.7],5)
 }
 function button(label,fn,cls=''){
@@ -19,35 +19,56 @@ async function refresh(){
  const ticket=++version;
  try{
   const drivers=await api('drivers');if(!token||ticket!==version)return;
-  $('error').textContent='';markers.clearLayers();$('list').replaceChildren();
+  $('error').textContent='';markers.clearLayers();$('list').replaceChildren();$('suspendedList').replaceChildren();$('rejectedList').replaceChildren();
   let points=[];
   const pending=drivers.filter(d=>d.pending).length;
+  const suspended=drivers.filter(d=>d.suspended).length;
+  const rejected=drivers.filter(d=>d.rejected).length;
+  $('empty').hidden=drivers.length>0;
   $('pending').hidden=!pending;
   $('pending').textContent='در انتظار تأیید مدیر ('+pending+')';
+  $('suspended').hidden=!suspended;
+  $('suspended').textContent='رانندگان معلق ('+suspended+')';
+  $('rejected').hidden=!rejected;
+  $('rejected').textContent='درخواست‌های ردشده ('+rejected+')';
   for(const d of drivers){
    const el=document.createElement('div');el.className='row';
    const col=document.createElement('div'), label=document.createElement('b'),info=document.createElement('small');
-   label.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک');info.textContent=d.username+' • '+(d.pending?'در انتظار تأیید':d.active?'فعال • '+new Date(d.seen*1000).toLocaleTimeString('fa-IR'):'بدون موقعیت زنده');
+   label.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک');info.textContent=d.username+' • '+(d.pending?'در انتظار تأیید':d.rejected?'درخواست رد شده':d.suspended?'معلق':d.active?'فعال • '+new Date(d.seen*1000).toLocaleTimeString('fa-IR'):'تأییدشده • بدون موقعیت زنده');
    col.append(label,document.createElement('br'),info);el.append(col);
    if(d.pending){
     el.append(button('تأیید',async()=>{
       if(!confirm('ورود '+d.name_and_fam+' با پلاک '+d.plate+' تأیید شود؟'))return;
       try{await api('approve',{id:d.id});await refresh()}catch(e){$('error').textContent=e.message}
     }));
+    el.append(button('رد درخواست',async()=>{
+      if(!confirm('درخواست ثبت‌نام '+d.name_and_fam+' رد شود؟'))return;
+      try{await api('reject',{id:d.id});await refresh()}catch(e){$('error').textContent=e.message}
+    },'remove'));
    }
+   if(d.has_waybill)el.append(button('مشاهدهٔ بارنامه',async()=>{
+    try{const item=await api('waybill',{id:d.id});$('waybillImage').src='data:'+item.mime+';base64,'+item.image;$('waybillDialog').showModal()}catch(e){$('error').textContent=e.message}
+   }));
    if(d.active){
     const p=[+d.latitude,+d.longitude];points.push(p);
     const tip=document.createElement('div');tip.textContent=d.name_and_fam+' • '+(d.plate||'بدون پلاک')+' • دقت '+Math.round(d.accuracy)+' متر';
     const m=L.marker(p).addTo(markers).bindPopup(tip);
     el.append(button('نمایش',()=>{map.setView(p,16);m.openPopup()}));
    }
-   col.append(document.createElement('br'),button('غیرفعال‌سازی',async()=>{
-    if(!confirm('حساب '+d.name_and_fam+' غیرفعال و موقعیت حذف شود؟'))return;
-    try{await api('disable',{id:d.id});await refresh()}catch(e){$('error').textContent=e.message}
-   },'remove'));
-   $(d.pending?'pending':'list').append(el);
+   if(d.suspended){
+    el.append(button('رفع تعلیق',async()=>{
+     if(!confirm('تعلیق '+d.name_and_fam+' برداشته شود؟'))return;
+     try{await api('resume',{id:d.id});await refresh()}catch(e){$('error').textContent=e.message}
+    }));
+   }else if(!d.pending){
+    el.append(button('تعلیق راننده',async()=>{
+     if(!confirm('حساب '+d.name_and_fam+' معلق و موقعیت زنده‌اش متوقف شود؟'))return;
+     try{await api('suspend',{id:d.id});await refresh()}catch(e){$('error').textContent=e.message}
+    },'remove'));
+   }
+   $(d.pending?'pending':d.suspended?'suspendedList':d.rejected?'rejectedList':'list').append(el);
   }
-  $('state').textContent=points.length+' فعال از '+(drivers.length-pending)+' راننده • '+new Date().toLocaleTimeString('fa-IR');
+  $('state').textContent=points.length+' دارای موقعیت زنده • '+drivers.length+' راننده • '+new Date().toLocaleTimeString('fa-IR');
   if(first && points.length){map.fitBounds(points,{maxZoom:15,padding:[32,32]});first=false}
  }catch(e){if(ticket===version){markers?.clearLayers();$('list').replaceChildren();$('pending').replaceChildren();$('state').textContent='';$('error').textContent='به‌روزرسانی انجام نشد. '+e.message}}
 }
@@ -70,6 +91,8 @@ $('cancel').onclick=()=>$('dialog').close();
 $('dialog').onclose=()=>$('create').reset();
 $('create').onsubmit=async e=>{
  e.preventDefault();const f=e.target;f.querySelector('button').disabled=true;
- try{await api('signup',Object.fromEntries(new FormData(f)));$('dialog').close();await refresh()}
+ const data=Object.fromEntries(new FormData(f));
+ data.plate=$('plateFirst').value+'ع'+$('plateMiddle').value+' ایران '+$('plateRegion').value;
+ try{await api('signup',data);$('dialog').close();await refresh()}
  catch(e){$('notice').textContent=e.message}finally{f.querySelector('button').disabled=false}
 };
